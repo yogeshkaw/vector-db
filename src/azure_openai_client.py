@@ -2,8 +2,9 @@ from openai import AzureOpenAI
 from typing import List, Dict, Any
 import json
 from .config import Config
+from .ai_client_interface import AIClientInterface
 
-class AzureOpenAIClient:
+class AzureOpenAIClient(AIClientInterface):
     def __init__(self, config: Config):
         self.config = config
         self.client = AzureOpenAI(

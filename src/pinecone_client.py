@@ -47,9 +47,13 @@ class PineconeClient:
         """Connect to existing index."""
         try:
             self.index = self.pc.Index(self.index_name)
+            # Test the connection by attempting to get stats
+            # If API key is invalid, this will fail immediately
+            stats = self.index.describe_index_stats()
             return True
         except Exception as e:
             print(f"Error connecting to index: {e}")
+            self.index = None  # Clear the index on error
             return False
 
     def upsert_vectors(self, vectors: List[Dict[str, Any]]) -> bool:
@@ -153,7 +157,7 @@ class PineconeClient:
         try:
             if not self.index:
                 if not self.connect_to_index():
-                    return {}
+                    raise Exception("Failed to connect to index")
 
             stats = self.index.describe_index_stats()
 
@@ -167,4 +171,4 @@ class PineconeClient:
 
         except Exception as e:
             print(f"Error getting index stats: {e}")
-            return {}
+            raise  # Re-raise the exception instead of returning empty dict

@@ -1,14 +1,47 @@
 # Configuration Guide
 
+## AI Provider Selection
+
+The application supports two AI providers: **OpenAI** and **Azure OpenAI**. Choose the one that best fits your needs.
+
 ## Environment Variables
 
-The application requires several environment variables to be configured. Create a `.env` file in the `config/` directory.
+Create a `.env` file in the `config/` directory with the appropriate configuration for your chosen provider.
+
+### Provider Selection
+
+```env
+# Choose your AI provider (required)
+AI_PROVIDER=openai  # or "azure" for Azure OpenAI
+```
+
+## OpenAI Configuration (AI_PROVIDER=openai)
 
 ### Required Variables
 
-#### Azure OpenAI Configuration
+```env
+# OpenAI API Configuration
+OPENAI_API_KEY=your_openai_api_key
+```
+
+### Optional Variables
 
 ```env
+# Model selection (defaults shown)
+OPENAI_MODEL=text-embedding-3-small       # Embedding model
+OPENAI_CHAT_MODEL=gpt-3.5-turbo          # Chat model for analysis
+```
+
+**Supported Models:**
+- **Embedding Models**: `text-embedding-3-small` (1536D), `text-embedding-3-large` (3072D), `text-embedding-ada-002` (1536D)
+- **Chat Models**: `gpt-3.5-turbo`, `gpt-4`, `gpt-4o`, `gpt-4o-mini`
+
+## Azure OpenAI Configuration (AI_PROVIDER=azure)
+
+### Required Variables
+
+```env
+# Azure OpenAI Configuration
 AZURE_OPENAI_API_KEY=your_azure_openai_api_key
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
 AZURE_OPENAI_DEPLOYMENT_NAME=your_deployment_name
@@ -39,6 +72,42 @@ PINECONE_ENVIRONMENT=us-east-1-aws
 ```
 
 - `PINECONE_ENVIRONMENT`: Pinecone environment (auto-detected if not provided)
+
+## Pinecone Configuration (Always Required)
+
+```env
+# Pinecone Configuration
+PINECONE_API_KEY=your_pinecone_api_key
+PINECONE_INDEX_NAME=conversation-vectors
+```
+
+Optional:
+```env
+PINECONE_ENVIRONMENT=us-east-1-aws  # Auto-detected if not provided
+```
+
+## Provider Setup Guides
+
+## OpenAI Setup
+
+### 1. Create OpenAI Account
+
+1. Go to [OpenAI Platform](https://platform.openai.com/)
+2. Sign up for an account or log in
+3. Add billing information if required
+
+### 2. Generate API Key
+
+1. Navigate to [API Keys](https://platform.openai.com/account/api-keys)
+2. Click "Create new secret key"
+3. Copy the API key (this becomes `OPENAI_API_KEY`)
+4. **Important**: Store the key securely, as it won't be shown again
+
+### 3. Model Access
+
+- **text-embedding-3-small**: Available to all users
+- **gpt-3.5-turbo**: Available to all users
+- **GPT-4 models**: May require usage tier upgrade
 
 ## Azure OpenAI Setup
 
@@ -95,25 +164,45 @@ You can customize these in the code if needed.
 
 ## Configuration Validation
 
-The application validates configuration on startup:
+The application validates configuration based on your selected provider:
 
 ```python
 from src import Config
 
 config = Config()
+print(f"Using provider: {config.ai_provider}")
 if not config.validate():
     print("Missing fields:", config.get_missing_fields())
 ```
 
 Common validation errors:
-- Missing environment variables
-- Invalid endpoint URLs
-- Incorrect API key format
+- **Missing AI_PROVIDER**: Must be set to "openai" or "azure"
+- **OpenAI**: Missing `OPENAI_API_KEY`
+- **Azure OpenAI**: Missing API key, endpoint, or deployment name
+- **Pinecone**: Missing API key (always required)
 
 ## Environment File Examples
 
-### Development Environment
+### OpenAI Development Environment
 ```env
+# Provider selection
+AI_PROVIDER=openai
+
+# OpenAI
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=text-embedding-3-small
+OPENAI_CHAT_MODEL=gpt-3.5-turbo
+
+# Pinecone
+PINECONE_API_KEY=xyz789...
+PINECONE_INDEX_NAME=conversations-dev
+```
+
+### Azure OpenAI Development Environment
+```env
+# Provider selection
+AI_PROVIDER=azure
+
 # Azure OpenAI
 AZURE_OPENAI_API_KEY=abc123...
 AZURE_OPENAI_ENDPOINT=https://my-dev-openai.openai.azure.com/
@@ -125,13 +214,15 @@ PINECONE_API_KEY=xyz789...
 PINECONE_INDEX_NAME=conversations-dev
 ```
 
-### Production Environment
+### Production Environment (OpenAI)
 ```env
-# Azure OpenAI
-AZURE_OPENAI_API_KEY=${AZURE_OPENAI_KEY}
-AZURE_OPENAI_ENDPOINT=https://prod-openai.openai.azure.com/
-AZURE_OPENAI_DEPLOYMENT_NAME=text-embedding-ada-002
-AZURE_OPENAI_API_VERSION=2024-02-01
+# Provider selection
+AI_PROVIDER=openai
+
+# OpenAI
+OPENAI_API_KEY=${OPENAI_API_KEY}
+OPENAI_MODEL=text-embedding-3-small
+OPENAI_CHAT_MODEL=gpt-3.5-turbo
 
 # Pinecone
 PINECONE_API_KEY=${PINECONE_KEY}

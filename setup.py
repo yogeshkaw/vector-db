@@ -7,13 +7,13 @@ Initializes the index with proper schema and validates configuration
 import sys
 import time
 from typing import Dict, Any
-from src import Config, PineconeClient, AzureOpenAIClient
+from src import Config, PineconeClient, AIClientFactory
 
 class VectorDatabaseSetup:
     def __init__(self):
         self.config = Config()
         self.pinecone_client = None
-        self.openai_client = None
+        self.ai_client = None
 
     def validate_configuration(self) -> bool:
         """Validate all required configuration is present."""
@@ -30,27 +30,28 @@ class VectorDatabaseSetup:
         print("✅ Configuration validation successful")
         return True
 
-    def test_azure_openai_connection(self) -> bool:
-        """Test connection to Azure OpenAI."""
-        print("🔗 Testing Azure OpenAI connection...")
+    def test_ai_connection(self) -> bool:
+        """Test connection to AI provider (Azure OpenAI or OpenAI)."""
+        provider_name = "Azure OpenAI" if self.config.ai_provider == "azure" else "OpenAI"
+        print(f"🔗 Testing {provider_name} connection...")
 
         try:
-            self.openai_client = AzureOpenAIClient(self.config)
+            self.ai_client = AIClientFactory.create_client(self.config)
 
             # Test with a simple embedding request
             test_text = ["Hello, this is a test message."]
-            embeddings = self.openai_client.generate_embeddings(test_text)
+            embeddings = self.ai_client.generate_embeddings(test_text)
 
             if embeddings and len(embeddings) == 1 and len(embeddings[0]) > 0:
-                print(f"✅ Azure OpenAI connection successful")
+                print(f"✅ {provider_name} connection successful")
                 print(f"   Embedding dimension: {len(embeddings[0])}")
                 return True
             else:
-                print("❌ Azure OpenAI returned invalid embeddings")
+                print(f"❌ {provider_name} returned invalid embeddings")
                 return False
 
         except Exception as e:
-            print(f"❌ Azure OpenAI connection failed: {e}")
+            print(f"❌ {provider_name} connection failed: {e}")
             return False
 
     def setup_pinecone_index(self) -> bool:
@@ -60,13 +61,13 @@ class VectorDatabaseSetup:
         try:
             self.pinecone_client = PineconeClient(self.config)
 
-            # Get embedding dimension from Azure OpenAI
-            if not self.openai_client:
-                print("❌ Azure OpenAI client not initialized")
+            # Get embedding dimension from AI provider
+            if not self.ai_client:
+                print("❌ AI client not initialized")
                 return False
 
             # Test embedding to get dimension
-            test_embeddings = self.openai_client.generate_embeddings(["test"])
+            test_embeddings = self.ai_client.generate_embeddings(["test"])
             dimension = len(test_embeddings[0])
 
             print(f"📏 Using embedding dimension: {dimension}")
@@ -123,7 +124,7 @@ class VectorDatabaseSetup:
 
             # Generate embeddings
             texts = [doc["text"] for doc in sample_docs]
-            embeddings = self.openai_client.generate_embeddings(texts)
+            embeddings = self.ai_client.generate_embeddings(texts)
 
             # Prepare vectors
             vectors = []
@@ -170,7 +171,7 @@ class VectorDatabaseSetup:
 
             # Test search query
             query = "help with account issues"
-            query_embedding = self.openai_client.generate_embeddings([query])[0]
+            query_embedding = self.ai_client.generate_embeddings([query])[0]
             print(f"🎯 Search query: '{query}'")
             print(f"📐 Query embedding dimension: {len(query_embedding)}")
 
@@ -235,8 +236,8 @@ class VectorDatabaseSetup:
         if not self.validate_configuration():
             return False
 
-        # Step 2: Test Azure OpenAI connection
-        if not self.test_azure_openai_connection():
+        # Step 2: Test AI connection
+        if not self.test_ai_connection():
             return False
 
         # Step 3: Setup Pinecone index

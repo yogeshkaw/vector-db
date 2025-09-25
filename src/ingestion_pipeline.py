@@ -1,19 +1,21 @@
 import json
 from typing import Dict, List, Any, Optional
 from .config import Config
-from .azure_openai_client import AzureOpenAIClient
+from .ai_client_factory import AIClientFactory
 from .conversation_processor import ConversationProcessor
 from .pinecone_client import PineconeClient
 
 class ConversationIngestionPipeline:
     def __init__(self, config: Config):
         self.config = config
-        self.openai_client = AzureOpenAIClient(config)
+        self.ai_client = AIClientFactory.create_client(config)
         self.processor = ConversationProcessor()
         self.pinecone_client = PineconeClient(config)
 
-    def setup_index(self, dimension: int = 1536) -> bool:
-        """Initialize Pinecone index."""
+    def setup_index(self, dimension: int = None) -> bool:
+        """Initialize Pinecone index with appropriate dimension for the AI provider."""
+        if dimension is None:
+            dimension = self.config.get_embedding_dimension()
         return self.pinecone_client.create_index(dimension=dimension)
 
     def process_single_conversation(self, conversation_json: Dict[str, Any]) -> Optional[List[str]]:
@@ -27,7 +29,7 @@ class ConversationIngestionPipeline:
                 return None
 
             print("Analyzing conversation with LLM...")
-            extracted_info = self.openai_client.extract_conversation_info(conversation_text)
+            extracted_info = self.ai_client.extract_conversation_info(conversation_text)
 
             if "error" in extracted_info:
                 print(f"LLM analysis failed: {extracted_info['error']}")
@@ -44,7 +46,7 @@ class ConversationIngestionPipeline:
 
             print(f"Generating embeddings for {len(documents)} documents...")
             texts = [doc['text'] for doc in documents]
-            embeddings = self.openai_client.generate_embeddings(texts)
+            embeddings = self.ai_client.generate_embeddings(texts)
 
             print("Preparing vectors for Pinecone...")
             vectors = []
@@ -114,7 +116,7 @@ class ConversationIngestionPipeline:
         """Search for conversations using text query."""
         try:
             print(f"Searching for: {query}")
-            query_embedding = self.openai_client.generate_embeddings([query])[0]
+            query_embedding = self.ai_client.generate_embeddings([query])[0]
             results = self.pinecone_client.search(query_embedding, top_k=top_k, filter=filter)
 
             formatted_results = []

@@ -1,11 +1,11 @@
 # Conversation Vector Database Ingestion Pipeline
 
-A Python application that ingests conversational data from JSON files into Pinecone vector database using Azure OpenAI for text processing and embedding generation.
+A Python application that ingests conversational data from JSON files into Pinecone vector database using Azure OpenAI or OpenAI for text processing and embedding generation.
 
 ## Features
 
 - 📥 **JSON Conversation Ingestion**: Process conversations in various JSON formats
-- 🤖 **LLM-powered Information Extraction**: Extract topics, entities, and summaries using Azure OpenAI
+- 🤖 **LLM-powered Information Extraction**: Extract topics, entities, and summaries using Azure OpenAI or OpenAI
 - 🔍 **Semantic Search**: Search conversations using natural language queries
 - 📊 **Conversation Analytics**: Automatic sentiment analysis and metadata extraction
 - ⚡ **Batch Processing**: Efficient batch processing of multiple conversations
@@ -14,7 +14,9 @@ A Python application that ingests conversational data from JSON files into Pinec
 ## Prerequisites
 
 - Python 3.8+
-- Azure OpenAI account with deployment
+- **AI Provider** (choose one):
+  - Azure OpenAI account with deployment, OR
+  - OpenAI API account with API key
 - Pinecone account and API key
 
 ## Installation
@@ -37,9 +39,30 @@ cp config/.env.example config/.env
 
 ## Configuration
 
-Create a `.env` file in the `config/` directory with the following variables:
+Create a `.env` file in the `config/` directory. Choose one of the AI providers:
+
+### Option 1: Using OpenAI (Recommended)
 
 ```env
+# AI Provider Selection
+AI_PROVIDER=openai
+
+# OpenAI Configuration
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_MODEL=text-embedding-3-small
+OPENAI_CHAT_MODEL=gpt-3.5-turbo
+
+# Pinecone Configuration
+PINECONE_API_KEY=your_pinecone_api_key
+PINECONE_INDEX_NAME=conversation-vectors
+```
+
+### Option 2: Using Azure OpenAI
+
+```env
+# AI Provider Selection
+AI_PROVIDER=azure
+
 # Azure OpenAI Configuration
 AZURE_OPENAI_API_KEY=your_azure_openai_api_key
 AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
@@ -61,7 +84,7 @@ python setup.py
 
 This will:
 - ✅ Validate your configuration
-- 🔗 Test Azure OpenAI connection
+- 🔗 Test AI provider connection (Azure OpenAI or OpenAI)
 - 🗄️ Create Pinecone index with proper dimensions
 - 🧪 Run connectivity tests with sample data
 - 📊 Display index statistics
@@ -178,7 +201,7 @@ The application supports various JSON conversation formats:
 ## How It Works
 
 1. **Text Extraction**: Converts JSON conversations to readable text format
-2. **LLM Analysis**: Uses Azure OpenAI to extract:
+2. **LLM Analysis**: Uses your chosen AI provider (Azure OpenAI or OpenAI) to extract:
    - Main topics discussed
    - Key questions and solutions
    - Sentiment analysis
@@ -188,7 +211,7 @@ The application supports various JSON conversation formats:
    - Full conversation text
    - Individual topic documents
    - Summary document
-4. **Embedding Generation**: Generates vector embeddings using Azure OpenAI
+4. **Embedding Generation**: Generates vector embeddings using your AI provider
 5. **Vector Storage**: Stores vectors in Pinecone with rich metadata
 6. **Search**: Enables semantic search across all stored conversations
 
@@ -200,6 +223,9 @@ vectore_db/
 │   ├── __init__.py
 │   ├── config.py                    # Configuration management
 │   ├── azure_openai_client.py       # Azure OpenAI integration
+│   ├── openai_client.py            # OpenAI integration
+│   ├── ai_client_interface.py      # AI provider interface
+│   ├── ai_client_factory.py        # AI provider factory
 │   ├── conversation_processor.py    # JSON processing and text extraction
 │   ├── pinecone_client.py          # Pinecone vector database client
 │   └── ingestion_pipeline.py       # Main ingestion orchestration

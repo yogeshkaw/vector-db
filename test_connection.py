@@ -1,46 +1,46 @@
 #!/usr/bin/env python3
 """
-Test script to diagnose Azure OpenAI connection issues
+Test script to diagnose AI provider (OpenAI/Azure OpenAI) and Pinecone connection issues
 """
 
 import sys
 import os
 from src.config import Config
-from src.azure_openai_client import AzureOpenAIClient
+from src.ai_client_factory import AIClientFactory
+from src.pinecone_client import PineconeClient
 
-def test_connection():
-    print("🔧 Azure OpenAI Connection Diagnostics")
+def test_ai_connection():
+    config = Config()
+    provider_name = "Azure OpenAI" if config.ai_provider == "azure" else "OpenAI"
+
+    print(f"🔧 {provider_name} Connection Diagnostics")
     print("=" * 50)
 
     # Test configuration loading
     print("📋 Configuration Check:")
-    config = Config()
+    print(f"   AI Provider: {config.ai_provider}")
 
-    print(f"   API Key: {'✅ SET' if config.azure_openai_api_key and not config.azure_openai_api_key.startswith('your_') else '❌ NOT SET OR PLACEHOLDER'}")
-    print(f"   Endpoint: {config.azure_openai_endpoint}")
-    print(f"   Deployment: {config.azure_openai_deployment}")
-    print(f"   API Version: {config.azure_openai_version}")
+    if config.ai_provider == 'azure':
+        print(f"   API Key: {'✅ SET' if config.azure_openai_api_key and not config.azure_openai_api_key.startswith('your_') else '❌ NOT SET OR PLACEHOLDER'}")
+        print(f"   Endpoint: {config.azure_openai_endpoint}")
+        print(f"   Deployment: {config.azure_openai_deployment}")
+        print(f"   API Version: {config.azure_openai_version}")
+    else:  # openai
+        print(f"   API Key: {'✅ SET' if config.openai_api_key and not config.openai_api_key.startswith('your_') else '❌ NOT SET OR PLACEHOLDER'}")
+        print(f"   Model: {config.openai_model}")
+        print(f"   Chat Model: {config.openai_chat_model}")
 
     missing = config.get_missing_fields()
     if missing:
         print(f"   ❌ Missing fields: {missing}")
         return False
 
-    # Check for placeholder values
-    if (config.azure_openai_endpoint and 'your-resource-name' in config.azure_openai_endpoint):
-        print("   ❌ Endpoint contains placeholder 'your-resource-name'")
-        return False
-
-    if (config.azure_openai_api_key and config.azure_openai_api_key.startswith('your_')):
-        print("   ❌ API Key appears to be placeholder")
-        return False
-
     print("   ✅ Configuration appears valid")
 
     # Test actual connection
-    print("\n🔗 Connection Test:")
+    print(f"\n🔗 {provider_name} Connection Test:")
     try:
-        client = AzureOpenAIClient(config)
+        client = AIClientFactory.create_client(config)
         print("   📡 Attempting connection...")
 
         # Test with simple embedding
@@ -48,7 +48,7 @@ def test_connection():
         embeddings = client.generate_embeddings(test_text)
 
         if embeddings and len(embeddings) == 1 and len(embeddings[0]) > 0:
-            print(f"   ✅ Connection successful!")
+            print(f"   ✅ {provider_name} connection successful!")
             print(f"   📏 Embedding dimension: {len(embeddings[0])}")
             return True
         else:
@@ -56,7 +56,7 @@ def test_connection():
             return False
 
     except Exception as e:
-        print(f"   ❌ Connection failed: {str(e)}")
+        print(f"   ❌ {provider_name} connection failed: {str(e)}")
 
         # Additional error diagnostics
         error_str = str(e).lower()
@@ -70,6 +70,47 @@ def test_connection():
             print("   💡 This looks like an SSL/certificate issue.")
 
         return False
+
+def test_pinecone_connection():
+    print("\n🔧 Pinecone Connection Diagnostics")
+    print("=" * 50)
+
+    config = Config()
+    print("📋 Configuration Check:")
+    print(f"   API Key: {'✅ SET' if config.pinecone_api_key and not config.pinecone_api_key.startswith('your_') else '❌ NOT SET OR PLACEHOLDER'}")
+    print(f"   Index Name: {config.pinecone_index_name}")
+    print(f"   Environment: {getattr(config, 'pinecone_environment', 'Auto-detected')}")
+
+    print("\n🔗 Pinecone Connection Test:")
+    try:
+        pinecone_client = PineconeClient(config)
+        print("   📡 Attempting connection...")
+
+        # Test basic connection
+        stats = pinecone_client.get_index_stats()
+        print(f"   ✅ Pinecone connection successful!")
+        print(f"   📊 Index stats: {stats}")
+        return True
+
+    except Exception as e:
+        print(f"   ❌ Pinecone connection failed: {str(e)}")
+
+        error_str = str(e).lower()
+        if 'unauthorized' in error_str or '401' in error_str:
+            print("   💡 This looks like an invalid API key. Generate a new one at https://app.pinecone.io/")
+        elif 'not found' in error_str or '404' in error_str:
+            print("   💡 Index might not exist or wrong index name.")
+        elif 'connection' in error_str or 'timeout' in error_str:
+            print("   💡 This looks like a network connectivity issue.")
+
+        return False
+
+def test_connection():
+    """Main test function that tests both AI provider and Pinecone"""
+    ai_success = test_ai_connection()
+    pinecone_success = test_pinecone_connection()
+
+    return ai_success and pinecone_success
 
 def show_env_file_locations():
     print("\n📁 Environment File Locations:")
@@ -90,9 +131,20 @@ if __name__ == "__main__":
 
     if not success:
         print("\n💡 Troubleshooting Steps:")
-        print("1. Ensure you have valid Azure OpenAI credentials")
-        print("2. Update config/.env with real values (not placeholders)")
-        print("3. Check that your Azure OpenAI deployment is active")
-        print("4. Verify network connectivity to Azure")
+        config = Config()
+        if config.ai_provider == 'azure':
+            print("1. Ensure you have valid Azure OpenAI credentials")
+            print("2. Update config/.env with real values (not placeholders)")
+            print("3. Check that your Azure OpenAI deployment is active")
+            print("4. Verify network connectivity to Azure")
+        else:
+            print("1. Ensure you have a valid OpenAI API key")
+            print("2. Check that your OpenAI account has sufficient credits")
+            print("3. Verify network connectivity")
+
+        print("5. For Pinecone issues:")
+        print("   - Get a fresh API key from https://app.pinecone.io/")
+        print("   - Update all .env files with the new key")
+        print("   - Ensure your Pinecone account is active")
 
     sys.exit(0 if success else 1)
