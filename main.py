@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""
+Conversation Ingestion Pipeline for Pinecone Vector Database
+
+This script ingests conversational data from JSON files into a Pinecone vector database
+using Azure OpenAI for text processing and embedding generation.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from src import Config, ConversationIngestionPipeline
+
+def main():
+    parser = argparse.ArgumentParser(description='Ingest conversations into Pinecone vector database')
+    parser.add_argument('--action', choices=['ingest', 'search', 'stats'], required=True,
+                       help='Action to perform')
+    parser.add_argument('--file', type=str, help='JSON file containing conversations')
+    parser.add_argument('--query', type=str, help='Search query')
+    parser.add_argument('--top-k', type=int, default=5, help='Number of results to return (default: 5)')
+    parser.add_argument('--setup', action='store_true', help='Setup/create Pinecone index')
+
+    args = parser.parse_args()
+
+    # Load configuration
+    config = Config()
+
+    if not config.validate():
+        missing = config.get_missing_fields()
+        print(f"❌ Missing required configuration fields: {', '.join(missing)}")
+        print("Please set these environment variables or create a .env file in the config/ directory")
+        sys.exit(1)
+
+    print("✅ Configuration validated successfully")
+
+    # Initialize pipeline
+    pipeline = ConversationIngestionPipeline(config)
+
+    # Setup index if requested
+    if args.setup or args.action == 'ingest':
+        print("\n🔧 Setting up Pinecone index...")
+        if not pipeline.setup_index():
+            print("❌ Failed to setup Pinecone index")
+            sys.exit(1)
+        print("✅ Pinecone index ready")
+
+    # Perform requested action
+    if args.action == 'ingest':
+        if not args.file:
+            print("❌ --file argument required for ingestion")
+            sys.exit(1)
+
+        file_path = Path(args.file)
+        if not file_path.exists():
+            print(f"❌ File not found: {file_path}")
+            sys.exit(1)
+
+        print(f"\n📥 Ingesting conversations from {file_path}")
+        vector_ids = pipeline.ingest_from_file(str(file_path))
+
+        if vector_ids:
+            print(f"✅ Successfully ingested {len(vector_ids)} documents")
+            print(f"Vector IDs: {vector_ids[:5]}{'...' if len(vector_ids) > 5 else ''}")
+        else:
+            print("❌ No documents were ingested")
+
+    elif args.action == 'search':
+        if not args.query:
+            print("❌ --query argument required for search")
+            sys.exit(1)
+
+        print(f"\n🔍 Searching for: '{args.query}'")
+        results = pipeline.search_conversations(args.query, top_k=args.top_k)
+
+        if results:
+            print(f"📋 Found {len(results)} results:")
+            for i, result in enumerate(results, 1):
+                print(f"\n{i}. Score: {result['score']:.4f} | Type: {result['type']}")
+                print(f"   Text: {result['text'][:200]}{'...' if len(result['text']) > 200 else ''}")
+                if 'topics' in result['metadata']:
+                    print(f"   Topics: {result['metadata']['topics']}")
+        else:
+            print("❌ No results found")
+
+    elif args.action == 'stats':
+        print("\n📊 Index Statistics:")
+        stats = pipeline.get_stats()
+        if stats:
+            for key, value in stats.items():
+                print(f"   {key}: {value}")
+        else:
+            print("❌ Could not retrieve statistics")
+
+if __name__ == "__main__":
+    main()
