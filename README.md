@@ -205,9 +205,17 @@ vectore_db/
 │   └── ingestion_pipeline.py       # Main ingestion orchestration
 ├── config/
 │   └── .env.example                # Environment variables template
+├── docs/
+│   ├── SETUP_GUIDE.md              # Comprehensive setup instructions
+│   ├── CONFIGURATION.md            # Configuration details
+│   ├── API_REFERENCE.md            # API documentation
+│   ├── TESTING.md                  # Testing guide and framework
+│   ├── ARCHITECTURE.md             # System architecture documentation
+│   └── HOW_IT_WORKS.md             # Detailed workflow explanation
 ├── examples/
 │   └── sample_conversation.json    # Sample conversation data
 ├── main.py                         # CLI application
+├── setup.py                       # Database setup and validation
 ├── requirements.txt               # Python dependencies
 └── README.md                      # This file
 ```
@@ -273,6 +281,26 @@ Add debug logging:
 import logging
 logging.basicConfig(level=logging.DEBUG)
 ```
+
+## 📚 Documentation
+
+### Core Documentation
+- **[Setup Guide](docs/SETUP_GUIDE.md)** - Complete setup instructions with troubleshooting
+- **[Configuration Guide](docs/CONFIGURATION.md)** - Detailed configuration options and examples
+- **[API Reference](docs/API_REFERENCE.md)** - Complete API documentation for all classes and methods
+
+### Architecture & Design
+- **[System Architecture](docs/ARCHITECTURE.md)** - High-level system design, components, and scalability
+- **[How It Works](docs/HOW_IT_WORKS.md)** - Step-by-step workflow explanation with examples
+
+### Testing & Quality
+- **[Testing Guide](docs/TESTING.md)** - Comprehensive testing framework and best practices
+
+### Quick Links
+- [Supported JSON Formats](docs/HOW_IT_WORKS.md#input-processing)
+- [Vector Document Structure](docs/ARCHITECTURE.md#vector-document-structure)
+- [Performance Characteristics](docs/ARCHITECTURE.md#performance-characteristics)
+- [Troubleshooting Common Issues](docs/SETUP_GUIDE.md#troubleshooting-setup)
 
 ## License
 

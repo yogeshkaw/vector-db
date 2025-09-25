@@ -117,6 +117,37 @@ class PineconeClient:
             print(f"Error deleting vectors: {e}")
             return False
 
+    def delete_all_vectors(self) -> bool:
+        """Delete all vectors from the index."""
+        try:
+            if not self.index:
+                if not self.connect_to_index():
+                    return False
+
+            # Delete all vectors in the default namespace
+            self.index.delete(delete_all=True)
+            print("✅ All vectors deleted successfully")
+            return True
+
+        except Exception as e:
+            print(f"❌ Error deleting all vectors: {e}")
+            return False
+
+    def delete_by_filter(self, filter_dict: Dict[str, Any]) -> bool:
+        """Delete vectors by metadata filter."""
+        try:
+            if not self.index:
+                if not self.connect_to_index():
+                    return False
+
+            self.index.delete(filter=filter_dict)
+            print(f"✅ Vectors deleted with filter: {filter_dict}")
+            return True
+
+        except Exception as e:
+            print(f"❌ Error deleting vectors with filter: {e}")
+            return False
+
     def get_index_stats(self) -> Dict:
         """Get index statistics."""
         try:
@@ -125,7 +156,14 @@ class PineconeClient:
                     return {}
 
             stats = self.index.describe_index_stats()
-            return stats
+
+            # Convert to dict format for easier handling
+            return {
+                'total_vector_count': stats.total_vector_count,
+                'index_fullness': stats.index_fullness,
+                'dimension': stats.dimension,
+                'namespaces': dict(stats.namespaces) if stats.namespaces else {}
+            }
 
         except Exception as e:
             print(f"Error getting index stats: {e}")

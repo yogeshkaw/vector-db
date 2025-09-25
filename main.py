@@ -14,12 +14,15 @@ from src import Config, ConversationIngestionPipeline
 
 def main():
     parser = argparse.ArgumentParser(description='Ingest conversations into Pinecone vector database')
-    parser.add_argument('--action', choices=['ingest', 'search', 'stats'], required=True,
+    parser.add_argument('--action', choices=['ingest', 'search', 'stats', 'clear', 'delete'], required=True,
                        help='Action to perform')
     parser.add_argument('--file', type=str, help='JSON file containing conversations')
     parser.add_argument('--query', type=str, help='Search query')
     parser.add_argument('--top-k', type=int, default=5, help='Number of results to return (default: 5)')
     parser.add_argument('--setup', action='store_true', help='Setup/create Pinecone index')
+    parser.add_argument('--conversation-id', type=str, help='Conversation ID to delete')
+    parser.add_argument('--filter', type=str, help='JSON filter for deletion (e.g., \'{"type":"topic"}\')')
+    parser.add_argument('--confirm', action='store_true', help='Confirm deletion without prompt')
 
     args = parser.parse_args()
 
@@ -86,11 +89,62 @@ def main():
     elif args.action == 'stats':
         print("\n📊 Index Statistics:")
         stats = pipeline.get_stats()
-        if stats:
+        if stats and isinstance(stats, dict):
             for key, value in stats.items():
                 print(f"   {key}: {value}")
         else:
             print("❌ Could not retrieve statistics")
+
+    elif args.action == 'clear':
+        print("\n🗑️  Clear All Vectors")
+        if not args.confirm:
+            stats = pipeline.get_stats()
+            vector_count = stats.get('total_vector_count', 0) if stats else 'unknown'
+            print(f"⚠️  This will delete ALL {vector_count} vectors from the index!")
+            confirm = input("Are you sure? Type 'yes' to confirm: ")
+            if confirm.lower() != 'yes':
+                print("❌ Operation cancelled")
+                sys.exit(0)
+
+        if pipeline.clear_index():
+            print("✅ All vectors deleted successfully")
+        else:
+            print("❌ Failed to delete vectors")
+
+    elif args.action == 'delete':
+        if args.conversation_id:
+            print(f"\n🗑️  Deleting conversation: {args.conversation_id}")
+            if not args.confirm:
+                confirm = input("Are you sure? Type 'yes' to confirm: ")
+                if confirm.lower() != 'yes':
+                    print("❌ Operation cancelled")
+                    sys.exit(0)
+
+            if pipeline.delete_conversation(args.conversation_id):
+                print("✅ Conversation deleted successfully")
+            else:
+                print("❌ Failed to delete conversation")
+
+        elif args.filter:
+            try:
+                filter_dict = json.loads(args.filter)
+                print(f"\n🗑️  Deleting vectors with filter: {filter_dict}")
+                if not args.confirm:
+                    confirm = input("Are you sure? Type 'yes' to confirm: ")
+                    if confirm.lower() != 'yes':
+                        print("❌ Operation cancelled")
+                        sys.exit(0)
+
+                if pipeline.delete_by_filter(filter_dict):
+                    print("✅ Vectors deleted successfully")
+                else:
+                    print("❌ Failed to delete vectors")
+            except json.JSONDecodeError:
+                print("❌ Invalid JSON filter format")
+                sys.exit(1)
+        else:
+            print("❌ --conversation-id or --filter argument required for deletion")
+            sys.exit(1)
 
 if __name__ == "__main__":
     main()

@@ -174,3 +174,6 @@ dmypy.json
 # Configuration backups
 *.bak
 *.backup
+
+sample.json
+test.py

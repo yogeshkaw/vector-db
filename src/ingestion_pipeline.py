@@ -85,10 +85,17 @@ class ConversationIngestionPipeline:
         return all_vector_ids
 
     def ingest_from_file(self, file_path: str) -> List[str]:
-        """Ingest conversations from a JSON file."""
+        """Ingest conversations from a JSON file (supports both JSON and Python dict formats)."""
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+                file_content = f.read().strip()
+
+            # Use the robust parsing method that handles both JSON and Python dict formats
+            data = self.processor.parse_json_or_dict(file_content)
+
+            if not data:
+                print("Failed to parse file content")
+                return []
 
             if isinstance(data, list):
                 conversations = data
@@ -129,3 +136,18 @@ class ConversationIngestionPipeline:
     def get_stats(self) -> Dict:
         """Get index statistics."""
         return self.pinecone_client.get_index_stats()
+
+    def clear_index(self) -> bool:
+        """Delete all vectors from the index."""
+        print("🗑️  Clearing all vectors from the index...")
+        return self.pinecone_client.delete_all_vectors()
+
+    def delete_by_filter(self, filter_dict: Dict) -> bool:
+        """Delete vectors matching the given filter."""
+        print(f"🗑️  Deleting vectors with filter: {filter_dict}")
+        return self.pinecone_client.delete_by_filter(filter_dict)
+
+    def delete_conversation(self, conversation_id: str) -> bool:
+        """Delete all vectors for a specific conversation."""
+        print(f"🗑️  Deleting conversation: {conversation_id}")
+        return self.pinecone_client.delete_by_filter({"conversation_id": conversation_id})
